@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 from simulation.model.LapGIS import LapGIS
 from simulation.race import IDLE_TIME, Race
 
+
 @dataclass
 class _Lap:
     """One scheduled lap or wait, while `LapSchedule` builds its arrays. Times in seconds since midnight on day 0."""
@@ -20,15 +21,15 @@ class _Lap:
 
 class LapSchedule:
     """
-    When every lap of the race happens (timing only). Takes in GIS (gis data), Race (driving hrs)
-    speed_kmh (speed array) and start_time. Lap mode's version of tick mode's `reshape_speed_array`.
+    When every lap of the race happens (timing only), from the one-lap track, the race's driving
+    hours and one speed per lap. Lap mode's version of tick mode's `reshape_speed_array`.
 
     Rules: speeds are used in order, one per lap; 0 means wait `IDLE_TIME`; a lap that won't finish
-    before driving stops for the day is tried again the next day. Results are arrays, one entry per
-    lap (waits included).
+    before driving stops for the day is tried again the next day; speeds left over when the race
+    ends are ignored. Results are arrays, one entry per lap (waits included).
     """
 
-    def __init__(self, gis: LapGIS, race: Race, speeds_kmh, start_time: float = 0.0,
+    def __init__(self, gis: LapGIS, race: Race, speeds_kmh: NDArray[np.float64], start_time: float = 0.0,
                  micro_strategy_kmh: Optional[NDArray[np.float64]] = None):
         """
         :param gis: one-lap track, `LapGIS.from_gis(model.gis)`.
