@@ -7,9 +7,6 @@ from numpy.typing import NDArray
 from simulation.model.LapGIS import LapGIS
 from simulation.race import IDLE_TIME, Race
 
-MIN_SEGMENT_SPEED_KMH = 1.0  # lap mode divides by speed, so no stretch may be 0 km/h
-
-
 @dataclass
 class _Lap:
     """One scheduled lap or wait, while `LapSchedule` builds its arrays. Times in seconds since midnight on day 0."""
@@ -89,7 +86,13 @@ class LapSchedule:
         if speed_kmh <= 0:
             zeros = np.zeros(len(gis.path_distances))
             return zeros, zeros, float(IDLE_TIME)
-        segment_speeds = np.maximum(speed_kmh + micro_strategy_kmh, MIN_SEGMENT_SPEED_KMH) / 3.6
+        segment_speeds_kmh = speed_kmh + micro_strategy_kmh
+        if (segment_speeds_kmh <= 0).any():
+            raise ValueError(
+                f"Lap speed {speed_kmh} km/h plus the micro-strategy gives {segment_speeds_kmh.min():.2f} km/h on "
+                f"stretch {int(segment_speeds_kmh.argmin())}. Every stretch must be faster than 0 km/h: raise the "
+                f"lap speed or use a gentler micro-strategy.")
+        segment_speeds = segment_speeds_kmh / 3.6
         segment_times = gis.path_distances / segment_speeds
         return segment_speeds, segment_times, float(segment_times.sum())
 
