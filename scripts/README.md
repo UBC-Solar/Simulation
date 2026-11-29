@@ -8,8 +8,8 @@ Run them from the repo root, as modules:
 
 | Script | What it does | Run |
 | --- | --- | --- |
-| `compare_schedules.py` | Runs tick mode and lap mode with the same speeds and prints, per day, how many laps each finished and how far apart the two cars drift. Timing only. | `.venv/bin/python -m scripts.compare_schedules --wsl-cache` |
+| `compare_schedules.py` | Runs tick mode and lap mode with the same speeds and prints, per day, how many laps each finished and how far apart the two cars drift. Timing only. | `.venv/bin/python -m scripts.compare_schedules --relabel-route` |
 
-`--wsl-cache` lets it use the saved route without a Google Maps key. The saved route has Windows-style
-keys (a problem on Mac and Linux) and was built with a different `tiling` than the config, which
-makes the build try to download it again. The flag works around both and never writes to the cache.
+`--relabel-route` lets it use the saved route without a Google Maps key. The saved route was built with a
+different `tiling` (copies of the lap) than the config, which makes the build try to download it again.
+The flag relabels the saved route's `tiling` to match instead.

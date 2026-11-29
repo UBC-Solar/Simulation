@@ -2,8 +2,8 @@
 Check that lap mode's timing matches tick mode's: same model, same speeds. Timing only, no energy or
 battery. Prints one table per test.
 
-Run from the repo root: `.venv/bin/python -m scripts.compare_schedules --wsl-cache`
-(`--wsl-cache` uses the saved route without a Google Maps key; see `scripts/README.md`).
+Run from the repo root: `.venv/bin/python -m scripts.compare_schedules --relabel-route`
+(`--relabel-route` uses the saved route without a Google Maps key; see `scripts/README.md`).
 """
 
 import argparse
@@ -85,40 +85,34 @@ def compare(model, lap_gis, block_speeds, days):
     return rows
 
 
-def use_windows_cache_keys(tiling):
-    """Use the saved route as is: accept Windows-style keys and a different `tiling`, and never write. Remove once the cache is rebuilt."""
+def relabel_cached_route(tiling):
+    """Accept the saved route even though it was saved with a different `tiling`. Remove once the route cache is rebuilt."""
     import copy
-    import pickle
 
-    from simulation.cache._fs_cache import DillShelf, FSCache
+    from simulation.cache._fs_cache import FSCache
     from simulation.race import Route
 
     original_get = FSCache.get
 
     def get(self, file_path):
-        try:
-            value = original_get(self, file_path)
-        except KeyError:
-            with DillShelf(self._shelve_dir, protocol=pickle.HIGHEST_PROTOCOL) as db:
-                value = db[str(file_path).replace("/", "\\")]
+        value = original_get(self, file_path)
         if isinstance(value, Route) and value.tiling != tiling:
             value = copy.copy(value)
             object.__setattr__(value, "tiling", tiling)
         return value
 
     FSCache.get = get
-    FSCache.put = lambda self, obj, file_path: None
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--wsl-cache", action="store_true",
-                        help="Use the saved route as is: accept Windows-style keys and its tiling (read-only).")
+    parser.add_argument("--relabel-route", action="store_true",
+                        help="Use the saved route even though its tiling differs from the config.")
     args = parser.parse_args()
 
     initial_conditions, environment, car = get_default_settings("FSGP", "Brightside")
-    if args.wsl_cache:
-        use_windows_cache_keys(environment.competition_config.tiling)
+    if args.relabel_route:
+        relabel_cached_route(environment.competition_config.tiling)
 
     hyperparameters = SimulationHyperparametersConfig.build_from({
         "simulation_period": 10,  # the normal tick length
