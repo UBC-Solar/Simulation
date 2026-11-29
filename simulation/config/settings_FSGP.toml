@@ -16,6 +16,16 @@ tiling = 300
 1 = [32400, 61200]
 2 = [32400, 61200]
 
+[weather_query_config]
+weather_provider = "Solcast"
+cache_ttl_hours = 24
+
+[weather_query_config.Openweather]
+weather_period = "Daily"
+
+[weather_query_config.Solcast]
+weather_period = "PT5M"
+
 [competition_config.route_config]
 coordinates = [
     [

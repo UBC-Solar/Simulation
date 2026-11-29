@@ -1,6 +1,6 @@
 import numpy as np
 
-from typing import Optional, Union
+from typing import Union
 from numpy.typing import NDArray
 
 from simulation.utils.Plotting import GraphPage
@@ -103,7 +103,7 @@ class Model:
         """
         Attach a weather forecast to this model by building the matching meteorology object.
 
-        Called by `run_model` when it is handed a `weather` argument, so a caller picks the
+        Called by `run_model` at the start of every run with its `weather` argument, so a caller picks the
         conditions a run sees through `run_model` rather than directly. Calling it again with a
         different forecast replaces the previous one, so one `Model` can serve many runs without
         being rebuilt.
@@ -131,7 +131,8 @@ class Model:
         verbose=False,
         plot_portion=(0.0, 1.0),
         is_optimizer: bool = False,
-        weather: Optional[tuple[NDArray, WeatherProvider]] = None,
+        *,
+        weather: tuple[NDArray, WeatherProvider],
         **kwargs,
     ):
         """
@@ -164,22 +165,14 @@ class Model:
             Overrides the speed parameter.
         :param plot_portion: A tuple containing the beginning and end of the portion of the array we'd
         like to plot as percentages.
-        :param Optional[tuple[NDArray, WeatherProvider]] weather: Optional ``(forecast, provider)``
-            pair to run with. When given, it is attached with ``_set_weather`` first. When omitted,
-            the weather already attached to this model is reused.
+        :param tuple[NDArray, WeatherProvider] weather: required ``(forecast, provider)`` pair this run uses,
+            for example from `BaseWeatherQuery.fetch`. Must be passed by name.
         :param bool is_optimizer: Flag to set whether this method is being run by an optimizer.
         Reduces verbosity
             when true.
         """
-        if weather is not None:
-            forecast, provider = weather
-            self._set_weather(forecast, provider)
-
-        if self.meteorology is None:
-            raise ValueError(
-                "This model has no weather attached. Pass weather=(forecast, provider) to "
-                "run_model."
-            )
+        forecast, provider = weather
+        self._set_weather(forecast, provider)
 
         track_speeds = np.load(OptimizedSpeedsPath)
 

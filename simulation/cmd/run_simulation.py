@@ -4,7 +4,7 @@ import tomllib as toml
 from simulation.config import SimulationReturnType, ConfigDirectory
 from simulation.model.Model import Model
 from simulation.model.ModelBuilder import ModelBuilder
-from simulation.query import fetch_competition_weather
+from simulation.query import BaseWeatherQuery
 from simulation.config import (
     EnvironmentConfig,
     SimulationHyperparametersConfig,
@@ -53,7 +53,7 @@ def run_simulation(
     )
 
     if weather is None:
-        weather = fetch_competition_weather(environment.competition_config)
+        weather = BaseWeatherQuery.from_config(environment).fetch()
 
     # Initialize a "guess" speed array
     driving_laps = simulation_model.num_laps
