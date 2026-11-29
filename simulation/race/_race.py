@@ -46,6 +46,7 @@ class Race:
     def driving_windows(self, start_time: float = 0) -> list[tuple[int, float, float]]:
         """Driving hours as `(day, start, end)` in seconds since midnight on day 0, from `start_time` on."""
         windows = []
+        # sorted sorts a dictionary's items by key (i.e. sorts by day number here)
         for day, (begin, end) in sorted(self.driving_times.items()):
             window_start, window_end = day * DAY_LENGTH + begin, day * DAY_LENGTH + end
             if window_end > start_time:
