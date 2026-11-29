@@ -37,7 +37,7 @@ load_dotenv()
 class ModelBuilder:
     """
     This class assembles a `Model` from the requisite configuration (settings_FSGP.toml, Brightside.toml,
-    initial_conditions_FSGP.toml, SimulationHyperparameterConfig).
+    initial_conditions_FSGP.toml, SimulationHyperparametersConfig).
 
     This class follows the fluid builder pattern, such that its methods return itself allowing for operations like,
     >>> ModelBuilder().set_environment_config(environment_config).set_initial_conditions(initial_conditions).compile()
