@@ -39,21 +39,6 @@ class ModelBuilder:
     This class assembles a `Model` from the requisite configuration (settings_FSGP.toml, Brightside.toml,
     initial_conditions_FSGP.toml, SimulationHyperparameterConfig).
 
-    TODO: SimulationHyperparameterConfig data consists of the same hardcoded block in four different files:
-        hyperparameters = SimulationHyperparametersConfig.build_from(
-        {
-            "simulation_period": 10,
-            "return_type": SimulationReturnType.distance_and_time,
-            "speed_dt": speed_dt,
-        }
-    )
-    in:
-    - simulation/cmd/run_simulation.py:
-    - simulation/cmd/optimize_simulation.py:
-    - simulation/cmd/hyperparameter_search.py:
-    - prescriptive_interface/prescriptive_ui.py:
-    hmmm...
-
     This class follows the fluid builder pattern, such that its methods return itself allowing for operations like,
     >>> ModelBuilder().set_environment_config(environment_config).set_initial_conditions(initial_conditions).compile()
 
