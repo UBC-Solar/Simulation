@@ -25,6 +25,7 @@ class WeatherQuery(Config):
     weather_provider: (
         WeatherProvider  # The resource that will provide weather forecasts
     )
+    cache_ttl_hours: float  # How long a cached forecast is used before a fresh one is fetched
 
 
 class OpenweatherConfig(WeatherQuery):

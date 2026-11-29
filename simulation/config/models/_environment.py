@@ -5,8 +5,7 @@ class EnvironmentConfig(Config):
     """
     Configuration object which describes the environment of a simulation (weather, route, competition).
 
-    We can't actually "specify" the weather we want like we can a route, so we specify how the weather forecasts
-    should be queried.
+    Weather is given as how to query a forecast, since the weather itself can't be chosen like a route.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -14,4 +13,5 @@ class EnvironmentConfig(Config):
     competition_config: (
         CompetitionConfig  # The competition that data is being requisitioned for
     )
+
     weather_query_config: WeatherQuery

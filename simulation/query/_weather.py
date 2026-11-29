@@ -1,40 +1,110 @@
 import os
+import hashlib
 import json
 import requests
 import numpy as np
 
-from simulation.config import CompetitionType
 from simulation.config import (
-    SolcastConfig,
-    OpenweatherConfig,
-    OpenweatherPeriod,
-    EnvironmentConfig,
+    CompetitionType,
     CompetitionConfig,
+    EnvironmentConfig,
+    OpenweatherPeriod,
+    WeatherProvider,
+    WeatherQuery,
 )
+from simulation.cache import SimulationCache, WeatherPath
 from numpy.typing import NDArray, ArrayLike
 from simulation.race import Coordinate
 from simulation.query import Query
 from data_tools.query import SolcastClient, SolcastOutput, SolcastPeriod
 import pandas as pd
-from datetime import timedelta, datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from timezonefinder import TimezoneFinder
 
 
-class SolcastQuery(Query[SolcastConfig]):
+class BaseWeatherQuery(Query[EnvironmentConfig]):
+    """
+    A weather forecast query built from an `EnvironmentConfig`, plus the on-disk cache every provider shares.
+    Get one with `from_config`, then call `fetch`. Each provider's subclass writes its own `make`.
+    """
+
+    def __init__(self, config: EnvironmentConfig):
+        super().__init__(config)
+        self._competition_config: CompetitionConfig = self._config.competition_config
+        self._weather_query_config: WeatherQuery = self._config.weather_query_config
+
+    @classmethod
+    def from_config(cls, environment_config: EnvironmentConfig) -> "BaseWeatherQuery":
+        """The query for the provider `environment_config` names."""
+        match environment_config.weather_query_config.weather_provider:
+            case WeatherProvider.Solcast:
+                return SolcastQuery(environment_config)
+            case WeatherProvider.Openweather:
+                return OpenweatherQuery(environment_config)
+            case provider:
+                raise ValueError(f"No weather query for provider {provider}.")
+
+    def cache_key(self) -> os.PathLike:
+        """
+        The on-disk cache key for this forecast.
+
+        A `hashlib` digest of what is sent to the provider, so the same query gives the same key in every run.
+        A Solcast track race only sends the first track point, so only that point goes into the key.
+        """
+        queried_coords = self._competition_config.route_config.coordinates
+        if (
+            self._weather_query_config.weather_provider == WeatherProvider.Solcast
+            and self._competition_config.competition_type == CompetitionType.TrackCompetition
+        ):
+            queried_coords = [queried_coords[0]]
+
+        start_time = self._competition_config.date
+        end_time = start_time + timedelta(days=self._competition_config.duration)
+        canonical = json.dumps(
+            {
+                "provider": str(self._weather_query_config.weather_provider),
+                "coords": [[float(lat), float(lon)] for lat, lon in queried_coords],
+                "period": str(self._weather_query_config.weather_period),
+                "start_time": start_time.isoformat(),
+                "end_time": end_time.isoformat(),
+            },
+            sort_keys=True,
+        )
+        digest = hashlib.sha256(canonical.encode()).hexdigest()[:16]
+
+        return WeatherPath / digest
+
+    def fetch(self) -> tuple[NDArray, WeatherProvider]:
+        """
+        The forecast: from the cache if the copy there was fetched less than `cache_ttl_hours` ago,
+        otherwise from the provider (then cached).
+
+        :returns: `(forecast, provider)`, ready to pass to `run_model` as `weather=`.
+        """
+        provider = self._weather_query_config.weather_provider
+        cache_key = self.cache_key()
+        cache_ttl = timedelta(hours=self._weather_query_config.cache_ttl_hours)
+
+        try:
+            forecast, fetched_at = SimulationCache.get(cache_key)
+            if datetime.now(timezone.utc) - fetched_at < cache_ttl:
+                return forecast, provider
+        except KeyError:
+            pass  # not cached yet, so fetch it below
+
+        forecast = self.make()
+        SimulationCache.put((forecast, datetime.now(timezone.utc)), cache_key)
+
+        return forecast, provider
+
+
+class SolcastQuery(BaseWeatherQuery):
     """
     `SolcastQuery` encapsulates the access to the Solcast API required to acquire
     weather forecasting information required to complete the meteorological description
     of the environment described by an `EnvironmentConfig`.
     """
-
-    def __init__(self, config: EnvironmentConfig):
-        super().__init__(config)
-
-        self._competition_config: CompetitionConfig = self._config.competition_config
-        self._weather_query_config: SolcastConfig = (
-            self._config.weather_query_config
-        )
 
     @staticmethod
     def update_path_weather_forecast_solcast(
@@ -131,7 +201,7 @@ class SolcastQuery(Query[SolcastConfig]):
 
         Return packed as an array of shape [N][M][6] where N is the number of coordinates, and M is the number of
         weather forecasts per coordinate (at different times).
-        The last dimension contains the data like [Time (UTC), Latitude, Longitude, Wind Speed (m/s),
+        The last dimension contains the data like [Time (Local), Latitude, Longitude, Wind Speed (m/s),
         Wind Direction (degrees meteorological), GHI (W/m^2)].
         """
         coords = self._competition_config.route_config.coordinates
@@ -153,19 +223,12 @@ class SolcastQuery(Query[SolcastConfig]):
         return weather_forecast
 
 
-class OpenweatherQuery(Query[OpenweatherConfig]):
+class OpenweatherQuery(BaseWeatherQuery):
     """
     `OpenweatherQuery` encapsulates the access to the Openweathermap API required to acquire
     weather forecasting information required to complete the meteorological description
     of the environment described by an `EnvironmentConfig`.
     """
-
-    def __init__(self, config: EnvironmentConfig):
-        super().__init__(config)
-        self._competition_config: CompetitionConfig = self._config.competition_config
-        self._weather_query_config: OpenweatherConfig = (
-            self._config.weather_query_config
-        )
 
     def make(self) -> NDArray:
         num_days = self._competition_config.duration
